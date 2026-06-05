@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wealth Tax Calculator</title>
+  <meta name="description" content="Simulate a portfolio with and without a wealth tax, and find the year where taxing wealth raises less than letting the base grow." />
+
+  <!-- Open Graph para que el link se vea bien en Twitter/X -->
+  <meta property="og:title" content="Wealth Tax Calculator" />
+  <meta property="og:description" content="When does taxing wealth raise less than letting it grow? Simulate the individual's wealth and the State's revenue over time." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary" />
+
+  <link rel="stylesheet" href="styles.css" />
+
+  <!-- Chart.js + plugin de anotaciones (para la línea del año de cruce) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-row">
+      <h1 data-i18n="app_title">Calculadora de Impuesto al Patrimonio</h1>
+      <label class="lang-picker">
+        <span class="sr-only" data-i18n="lang_label">Idioma</span>
+        <select id="langSelect" aria-label="Language"></select>
+      </label>
+    </div>
+    <p class="subtitle" data-i18n="subtitle">¿En qué momento gravar la riqueza recauda menos que dejarla crecer?</p>
+  </header>
+
+  <main class="layout">
+    <!-- ───────── Panel de parámetros ───────── -->
+    <aside class="panel">
+      <form id="form" autocomplete="off">
+        <fieldset>
+          <legend data-i18n="legend_wealth">Patrimonio</legend>
+
+          <label class="field">
+            <span data-i18n="f_initial">Patrimonio inicial</span>
+            <div class="input-wrap"><i>$</i>
+              <input type="text" inputmode="numeric" id="p0" name="p0" data-money />
+            </div>
+          </label>
+
+          <label class="field">
+            <span data-i18n="f_contribution">Aporte anual</span>
+            <div class="input-wrap"><i>$</i>
+              <input type="text" inputmode="numeric" id="c" name="c" data-money />
+            </div>
+          </label>
+
+          <label class="field">
+            <span data-i18n="f_return">Rendimiento anual</span>
+            <div class="input-wrap suffix">
+              <input type="number" id="r" name="r" step="0.1" /><i>%</i>
+            </div>
+          </label>
+
+          <label class="field">
+            <span data-i18n="f_horizon">Horizonte</span>
+            <div class="input-wrap suffix">
+              <input type="number" id="n" name="n" min="1" max="100" step="1" /><i data-i18n="u_years">años</i>
+            </div>
+          </label>
+        </fieldset>
+
+        <fieldset>
+          <legend data-i18n="legend_taxes">Impuestos</legend>
+
+          <label class="field">
+            <span data-i18n="f_income_tax">Impuesto al rendimiento</span>
+            <div class="input-wrap suffix">
+              <input type="number" id="gt" name="gt" min="0" step="0.5" /><i>%</i>
+            </div>
+          </label>
+
+          <label class="field">
+            <span data-i18n="f_wealth_tax">Tasa de impuesto al patrimonio</span>
+            <div class="input-wrap suffix">
+              <input type="number" id="wt" name="wt" min="0" step="0.05" /><i>%</i>
+            </div>
+          </label>
+
+          <label class="field">
+            <span data-i18n="f_exemption">Mínimo no imponible</span>
+            <div class="input-wrap"><i>$</i>
+              <input type="text" inputmode="numeric" id="ex" name="ex" data-money />
+            </div>
+          </label>
+
+          <label class="field">
+            <span><span data-i18n="f_inflation">Inflación</span> <small data-i18n="f_inflation_hint">(0 = valores nominales)</small></span>
+            <div class="input-wrap suffix">
+              <input type="number" id="infl" name="infl" min="0" step="0.5" /><i>%</i>
+            </div>
+          </label>
+        </fieldset>
+
+        <div class="actions">
+          <button type="button" id="resetBtn" class="ghost" data-i18n="btn_reset">Restablecer</button>
+        </div>
+      </form>
+    </aside>
+
+    <!-- ───────── Resultados ───────── -->
+    <section class="content">
+      <div class="summary" id="summary"><!-- tarjetas inyectadas por main.js --></div>
+
+      <div class="chart-card">
+        <h2 data-i18n="chart_wealth_title">Patrimonio del individuo</h2>
+        <div class="chart-box"><canvas id="chartPatrimonio"></canvas></div>
+      </div>
+
+      <div class="chart-card">
+        <h2 data-i18n="chart_revenue_title">Recaudación acumulada del Estado</h2>
+        <div class="chart-box"><canvas id="chartRecaudacion"></canvas></div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-head">
+          <h2>
+            <span data-i18n="chart_composition_title">¿A dónde fue la riqueza?</span>
+            <small data-i18n="chart_composition_hint">(al año final)</small>
+          </h2>
+          <label class="toggle">
+            <input type="checkbox" id="splitToggle" checked />
+            <span data-i18n="toggle_split">Desglosar por tipo de impuesto</span>
+          </label>
+        </div>
+        <div class="chart-box"><canvas id="chartComposicion"></canvas></div>
+      </div>
+
+      <div class="share-bar">
+        <button type="button" id="copyBtn" data-i18n="btn_copy">🔗 Copiar enlace</button>
+        <button type="button" id="shortenBtn" class="ghost" data-i18n="btn_shorten">Acortar URL</button>
+        <a id="twitterBtn" class="twitter" href="#" target="_blank" rel="noopener" data-i18n="btn_twitter">Compartir en X</a>
+        <span id="shareMsg" class="share-msg" role="status" aria-live="polite"></span>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p data-i18n="footer_text">
+      Modelo simplificado con fines ilustrativos. El impuesto al patrimonio se aplica
+      sobre la riqueza que excede el mínimo no imponible, después de sumar el
+      rendimiento neto y el aporte de cada año.
+    </p>
+  </footer>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+# Dependencias (no se usan, pero por si acaso)
+node_modules/
+
+# Logs
+*.log
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
+
+# Editores
+.vscode/
+.idea/
+*.swp
